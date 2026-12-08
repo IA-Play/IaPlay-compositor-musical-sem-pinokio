@@ -17,7 +17,7 @@ def ensure_score_dependencies(cancelled=lambda: False):
     if cancelled():
         raise InterruptedError("YuE2 score preparation cancelled")
     uv = shutil.which("uv")
-    command = ([uv, "pip", "install", "--python", sys.executable] if uv else
+    command = ([uv, "--native-tls", "pip", "install", "--python", sys.executable] if uv else
                [sys.executable, "-m", "pip", "install", "--disable-pip-version-check"])
     # Numpy, scipy and six already belong to Maestro's core runtime. Never let
     # an optional score package resolve or replace Torch or the core AI stack.

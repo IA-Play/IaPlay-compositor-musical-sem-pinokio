@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 import torch
 from torch import nn
 from torch.nn import functional as F
+import transformers
 from transformers import BartConfig, PreTrainedModel
 from transformers.models.bart.modeling_bart import BartDecoder
 from transformers.cache_utils import DynamicCache, EncoderDecoderCache
@@ -19,6 +20,7 @@ from .configuration_sheetsage2 import SheetSage2Config
 from .tokenization_sheetsage2 import SheetSage2Tokenizer
 
 
+_TRANSFORMERS_V5 = int(transformers.__version__.split(".")[0]) >= 5
 PROJECTIONS = ("query_proj", "key_proj", "value_proj", "out_proj")
 @dataclass
 class SheetSage2EncoderOutput(ModelOutput):
@@ -80,7 +82,14 @@ class SheetSage2Model(PreTrainedModel):
     base_model_prefix = ""
     main_input_name = "input_values"
     _supports_sdpa = True
-    _tied_weights_keys = ["decoder.embed_tokens.weight", "output_projection.weight"]
+    _tied_weights_keys = (
+        {
+            "decoder.embed_tokens.weight": "token_embedding.weight",
+            "output_projection.weight": "token_embedding.weight",
+        }
+        if _TRANSFORMERS_V5
+        else ["decoder.embed_tokens.weight", "output_projection.weight"]
+    )
     _no_split_modules = ["ConformerBlock", "BartDecoderLayer"]
 
     def __init__(self, config):
@@ -114,7 +123,11 @@ class SheetSage2Model(PreTrainedModel):
         )
         dc._attn_implementation = "sdpa"
         self.token_embedding = nn.Embedding(config.vocab_size, config.hidden_size, padding_idx=config.pad_token_id)
-        self.decoder = BartDecoder(dc, embed_tokens=self.token_embedding)
+        try:
+            self.decoder = BartDecoder(dc, embed_tokens=self.token_embedding)
+        except TypeError:
+            self.decoder = BartDecoder(dc)
+            self.decoder.embed_tokens.weight = self.token_embedding.weight
         self.decoder.gradient_checkpointing_disable()
         self.output_projection = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
         self.output_projection.weight = self.token_embedding.weight
@@ -127,11 +140,15 @@ class SheetSage2Model(PreTrainedModel):
     def set_input_embeddings(self, value):
         self.token_embedding = value
         self.decoder.embed_tokens.weight = value.weight
+        if hasattr(self, "output_projection"):
+            self.output_projection.weight = value.weight
 
-    def tie_weights(self):
-        super().tie_weights()
+    def tie_weights(self, *args, **kwargs):
+        super().tie_weights(*args, **kwargs)
         if hasattr(self, "decoder") and hasattr(self, "token_embedding"):
             self.decoder.embed_tokens.weight = self.token_embedding.weight
+        if hasattr(self, "output_projection") and hasattr(self, "token_embedding"):
+            self.output_projection.weight = self.token_embedding.weight
 
     def get_output_embeddings(self):
         return self.output_projection
