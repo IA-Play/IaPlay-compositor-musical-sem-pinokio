@@ -7095,13 +7095,54 @@ def _audio_waveform_sample_count(waveform):
 
 
 def get_audio_file_sample_rate(audio_path):
-    import ffmpeg
+    source = os.fspath(audio_path)
+    # ffmpeg-python e opcional. Quando o pacote nao esta instalado, o modo
+    # Cover falhava com "No module named 'ffmpeg'" mesmo com o gerador
+    # funcionando. Tentamos, por ordem, o pacote Python, o ffprobe do sistema
+    # e por fim soundfile.
+    try:
+        import ffmpeg
 
-    probe = ffmpeg.probe(os.fspath(audio_path))
-    audio_stream = next((stream for stream in probe["streams"] if stream.get("codec_type") == "audio"), None)
-    if audio_stream is None or not audio_stream.get("sample_rate"):
-        raise ValueError(f"Unable to read audio sample rate from {audio_path}")
-    return int(audio_stream["sample_rate"])
+        probe = ffmpeg.probe(source)
+        audio_stream = next((stream for stream in probe["streams"] if stream.get("codec_type") == "audio"), None)
+        if audio_stream is not None and audio_stream.get("sample_rate"):
+            return int(audio_stream["sample_rate"])
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe is None:
+        ffmpeg_exe = shutil.which("ffmpeg")
+        if ffmpeg_exe:
+            candidate = os.path.join(os.path.dirname(ffmpeg_exe), "ffprobe.exe" if os.name == "nt" else "ffprobe")
+            if os.path.isfile(candidate):
+                ffprobe = candidate
+    if ffprobe:
+        try:
+            import subprocess
+
+            result = subprocess.run(
+                [ffprobe, "-v", "error", "-select_streams", "a:0",
+                 "-show_entries", "stream=sample_rate", "-of", "default=nw=1:nk=1", source],
+                capture_output=True, text=True, timeout=120, check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+            if result.returncode == 0 and lines:
+                return int(float(lines[0]))
+        except Exception:
+            pass
+
+    try:
+        import soundfile as sf
+
+        return int(sf.info(source).samplerate)
+    except Exception:
+        pass
+
+    raise ValueError(f"Unable to read audio sample rate from {audio_path}")
 
 
 def resolve_mux_audio_sampling_rate(default_rate, source_audio_metadata=None, audio_paths=None):

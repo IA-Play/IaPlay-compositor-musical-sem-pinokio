@@ -54,9 +54,22 @@ def load_audio(audio, *, sampling_rate=None, max_seconds=None, preset="default")
             if rate != SAMPLE_RATE:
                 waveform = torchaudio.functional.resample(waveform, rate, SAMPLE_RATE)
         else:
-            from imageio_ffmpeg import get_ffmpeg_exe
             source = "pipe:0" if encoded is not None else str(Path(audio).resolve())
-            command = [shutil.which("ffmpeg") or get_ffmpeg_exe(), "-v", "error", "-nostdin", "-i", source, "-vn"]
+            # Prefere o ffmpeg do sistema; imageio-ffmpeg e apenas fallback
+            # opcional. Antes o import era executado primeiro, entao maquinas
+            # com ffmpeg no PATH mas sem o pacote Python quebravam o Cover.
+            ffmpeg_exe = shutil.which("ffmpeg")
+            if not ffmpeg_exe:
+                try:
+                    from imageio_ffmpeg import get_ffmpeg_exe
+
+                    ffmpeg_exe = get_ffmpeg_exe()
+                except ImportError:
+                    raise ValueError(
+                        "FFmpeg nao encontrado. Instale o FFmpeg (https://ffmpeg.org) "
+                        "ou o pacote Python 'imageio-ffmpeg'."
+                    )
+            command = [ffmpeg_exe, "-v", "error", "-nostdin", "-i", source, "-vn"]
             if max_seconds is not None:
                 command += ["-t", str(float(max_seconds))]
             command += ["-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1"]

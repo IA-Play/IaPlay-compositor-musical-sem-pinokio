@@ -93,21 +93,50 @@ def ensure_engine_ckpts_and_config():
 
 ensure_engine_ckpts_and_config()
 
-def ensure_essential_dependencies():
-    """Garante que torchvision e diffusers estejam disponíveis para evitar falhas em qualquer computador."""
-    for pkg_name, pip_pkg in [("torchvision", "torchvision>=0.17.0"), ("diffusers", "diffusers>=0.30.0")]:
-        try:
-            __import__(pkg_name)
-        except ImportError:
-            print(f"[IAPLAY Engine] Pacote '{pkg_name}' não encontrado no ambiente. Instalando {pip_pkg}...")
-            try:
-                import subprocess
-                subprocess.run([sys.executable, "-m", "pip", "install", pip_pkg], check=False)
-                print(f"[IAPLAY Engine] Pacote '{pkg_name}' instalado com sucesso!")
-            except Exception as e:
-                print(f"[IAPLAY Engine] Falha ao auto-instalar {pkg_name}: {e}")
+def _module_available(name: str) -> bool:
+    """Verifica se o modulo existe sem importa-lo (evita carregar torch no startup)."""
+    try:
+        import importlib.util
 
-# ensure_essential_dependencies() é chamado sob demanda ao carregar o pipeline YuE2 para inicialização instantânea
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+# Pacotes exigidos pelo motor e, principalmente, pelo modo Cover / Audio de
+# Referencia. Faltando ffmpeg-python, o Cover falhava com
+# "No module named 'ffmpeg'" mesmo com o gerador YuE2 funcionando normalmente.
+ESSENTIAL_PACKAGES = [
+    ("torchvision", "torchvision>=0.17.0"),
+    ("diffusers", "diffusers>=0.30.0"),
+    ("ffmpeg", "ffmpeg-python>=0.2.0"),
+    ("imageio", "imageio>=2.31.0"),
+    ("imageio_ffmpeg", "imageio-ffmpeg>=0.4.9"),
+    ("soundfile", "soundfile>=0.12.1"),
+]
+
+
+def ensure_essential_dependencies():
+    """Garante os pacotes do motor e do modo Cover, instalando o que faltar."""
+    missing = [(name, req) for name, req in ESSENTIAL_PACKAGES if not _module_available(name)]
+    if not missing:
+        return
+    print("[IAPLAY Engine] Dependencias ausentes: " + ", ".join(name for name, _ in missing))
+    for pkg_name, pip_pkg in missing:
+        print(f"[IAPLAY Engine] Pacote '{pkg_name}' nao encontrado no ambiente. Instalando {pip_pkg}...")
+        try:
+            import subprocess
+            subprocess.run([sys.executable, "-m", "pip", "install", pip_pkg], check=False)
+            if _module_available(pkg_name):
+                print(f"[IAPLAY Engine] Pacote '{pkg_name}' instalado com sucesso!")
+            else:
+                print(f"[IAPLAY Engine] Aviso: '{pkg_name}' continua ausente apos a instalacao.")
+        except Exception as e:
+            print(f"[IAPLAY Engine] Falha ao auto-instalar {pkg_name}: {e}")
+
+
+# Auto-reparo no startup: so faz checagem de presenca (rapida) e instala o que faltar.
+ensure_essential_dependencies()
 
 # Gestão inteligente do serviço local Ollama
 _ollama_process = None

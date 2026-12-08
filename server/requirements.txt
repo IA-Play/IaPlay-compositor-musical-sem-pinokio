@@ -26,3 +26,14 @@ importlib_resources>=6.5.2
 torchvision>=0.17.0
 torchaudio
 
+# Decodificacao de audio (Cover / SheetSage2 / leitura do audio de referencia)
+# Sem estes pacotes o modo Cover falha com "No module named 'ffmpeg'" ou
+# "No module named 'imageio_ffmpeg'", mesmo com o gerador YuE2 funcionando.
+ffmpeg-python>=0.2.0
+imageio>=2.31.0
+imageio-ffmpeg>=0.4.9
+
+# Usados no import de shared/utils/audio_video.py (carregado pelo wgp.py no startup)
+opencv-python-headless>=4.9.0
+Pillow>=10.0.0
+

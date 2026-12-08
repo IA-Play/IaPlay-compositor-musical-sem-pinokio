@@ -1,6 +1,9 @@
 @echo off
 title IAPLAY Studio - Instalador
 chcp 65001 >nul
+REM Evita o aviso "Failed to hardlink files" quando o cache do uv e o projeto
+REM estao em discos diferentes (ex.: cache em C: e projeto em H:).
+set "UV_LINK_MODE=copy"
 
 echo ====================================================================
 echo   IAPLAY STUDIO - Instalador Automatizado (Versao Standalone)
@@ -93,6 +96,25 @@ echo [3/4] Instalando dependencias do servidor de IA...
 where uv >nul 2>&1
 if not errorlevel 1 uv --native-tls pip install setuptools wheel opencv-python-headless pillow -r "%SCRIPT_DIR%server\requirements.txt" --python "%PYTHON_EXE%"
 if errorlevel 1 "%PYTHON_EXE%" -m pip install setuptools wheel opencv-python-headless pillow -r "%SCRIPT_DIR%server\requirements.txt"
+
+REM 5b. Verifica dependencias de audio usadas pelo modo Cover / Audio de Referencia.
+REM Sem ffmpeg-python o Cover falha com "No module named 'ffmpeg'" mesmo com o gerador funcionando.
+echo.
+echo [3b/4] Verificando dependencias de audio (Cover / Audio de Referencia)...
+"%PYTHON_EXE%" -c "import ffmpeg, imageio, imageio_ffmpeg, soundfile" >nul 2>&1
+if errorlevel 1 (
+    echo [AVISO] Faltam pacotes de audio. Instalando agora...
+    "%PYTHON_EXE%" -m pip install "ffmpeg-python>=0.2.0" "imageio>=2.31.0" "imageio-ffmpeg>=0.4.9" "soundfile>=0.12.1"
+    "%PYTHON_EXE%" -c "import ffmpeg, imageio, imageio_ffmpeg, soundfile" >nul 2>&1
+    if errorlevel 1 (
+        echo [AVISO] Nao foi possivel instalar todos os pacotes de audio.
+        echo         O modo Cover pode nao funcionar ate isso ser resolvido.
+    ) else (
+        echo [OK] Dependencias de audio prontas.
+    )
+) else (
+    echo [OK] Dependencias de audio prontas.
+)
 
 REM 6. Instala dependencias do frontend web
 echo.
