@@ -21,7 +21,7 @@ import { generateUUID } from './utils/uuid';
 import { getLocalProjects, saveProject } from './services/projectService';
 
 // --- CONTROLE DE VERSÃO ---
-const CURRENT_VERSION = '3.5.0';
+const CURRENT_VERSION = '3.6.0';
 
 
 

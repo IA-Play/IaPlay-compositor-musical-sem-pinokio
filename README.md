@@ -43,7 +43,32 @@ O **IAPLAY Studio Standalone** é uma estação de trabalho de áudio (DAW assis
 
 ---
 
-## 🚀 Novidades da Versão 3.5.1 (30/10/2026)
+## 🚀 Novidades da Versão 3.6.0 (08/12/2026)
+
+### 🎯 Correção Principal — Modo Cover / Áudio de Referência
+
+- 🎤 **Cover e Transcrição Harmônica agora funcionam em instalações novas:**
+  - O modo **Cover (Melodia + Acordes / Apenas Melodia)** falhava com `No module named 'ffmpeg'` em qualquer instalação limpa. A dependência `ffmpeg-python` não estava declarada no `requirements.txt`, então a geração normal do YuE2 funcionava, mas o Cover sempre quebrava.
+  - Correção em três camadas: dependência declarada, leitura do áudio com **fallback para o `ffprobe` do sistema** e depois `soundfile`, e **auto-reparo no startup** do servidor, que instala no próprio ambiente o que estiver faltando.
+  - A decodificação do áudio de referência agora prioriza o **FFmpeg do sistema**, funcionando mesmo sem o pacote Python `imageio-ffmpeg`.
+
+### 🧹 Repositório Mais Leve e Seguro
+
+- 📦 **Menos 894 arquivos e 442 mil linhas:** removidas as famílias de modelos de vídeo e imagem herdadas do Wan2GP (Wan, LTX, Flux, Hunyuan, Kandinsky, MiniMax H3, LongCat, Krea, Z-Image, HiDream, Qwen Image) e as famílias TTS não utilizadas (IndexTTS2, Chatterbox, ACE-Step). O repositório passa a conter apenas o necessário para o **YuE2 3B** e o **SheetSage2**, reduzindo o engine de 38 MB para 19 MB.
+- 🔐 **Chave privada removida do repositório:** o arquivo `engine/settings/web_push.json` continha uma chave privada VAPID e serve apenas ao push web do motor de vídeo, fora do escopo do estúdio.
+- 🙈 **Estado pessoal fora do controle de versão:** `engine/settings/` (última resolução, duração, estilo e letra salvos) e `*.tsbuildinfo` agora são ignorados. Cada usuário começa com os padrões do estúdio, sem herdar a configuração de quem publicou.
+- 🧩 **Correção de importação no pacote de modelos:** `engine/models/TTS/__init__.py` importava oito handlers fixos no carregamento. Ao remover as famílias não utilizadas, esse import derrubaria o pacote inteiro — e o YuE2 junto. Agora o carregamento é sob demanda, por família.
+
+### 🧰 Instalador Mais Resiliente
+
+- 🔧 **Aviso `Failed to hardlink files` silenciado** (`UV_LINK_MODE=copy`), comum quando o cache do `uv` e o projeto estão em discos diferentes.
+- ✅ **Nova verificação de dependências de áudio** ao final da instalação, com reinstalação automática caso falte algum pacote.
+- 🩺 **Servidor auto-reparável:** ao iniciar, verifica as dependências essenciais (`ffmpeg`, `imageio`, `imageio-ffmpeg`, `soundfile`, `torchvision`, `diffusers`) e instala as ausentes antes de aceitar requisições — instalações antigas se consertam sozinhas.
+
+> **Validado com geração real:** Cover completo a partir de um MP3 de referência — transcrição SheetSage2/MERT2 → partitura ABC → síntese YuE2 → **WAV 48 kHz estéreo** salvo em `outputs/`.
+
+<details>
+<summary>📜 Histórico — Versão 3.5.1 (30/10/2026)</summary>
 
 - ⚡ **Estabilidade e Performance Aprimoradas:**
   - Sincronização completa de todos os módulos de geração lírica, regras de seção (100+ técnicas vocais) e engenharia de prompts calibrados para Suno AI, Udio e Mureka.
@@ -55,6 +80,8 @@ O **IAPLAY Studio Standalone** é uma estação de trabalho de áudio (DAW assis
   - Versão standalone totalmente livre de códigos de anúncios externos ou verificadores de tráfego, garantindo abertura rápida e em aba única no navegador.
 - 📰 **Post de Atualização no Blog Interno:**
   - O estúdio agora exibe o post oficial de lançamento da versão 3.5.1 na aba de notícias com o changelog detalhado.
+
+</details>
 
 ---
 
