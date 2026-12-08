@@ -473,8 +473,30 @@ def get_pipeline(job_id: Optional[str] = None):
         return _pipeline, _offloadobj
 
 
+_generation_lock = threading.Lock()
+
+
 def _run_generation_job(job_id: str, body: dict):
-    """Executa a síntese musical do YuE2 em background."""
+    """Enfileira a sintese musical do YuE2: executa um job por vez."""
+    with _jobs_lock:
+        if job_id in _jobs:
+            _jobs[job_id]["phase"] = "Na fila do YuE2"
+            _jobs[job_id]["message"] = (
+                "Aguardando a geracao anterior terminar..."
+                if _generation_lock.locked()
+                else "Preparando tensores..."
+            )
+
+    # O pipeline do YuE2 e um objeto global unico compartilhado por todas as
+    # requisicoes. Duas geracoes simultaneas corrompem os tensores e o job
+    # falha com "Expected all tensors to be on the same device, but found at
+    # least two devices, cuda:0 and cpu". Por isso os jobs sao serializados.
+    with _generation_lock:
+        _run_generation_job_locked(job_id, body)
+
+
+def _run_generation_job_locked(job_id: str, body: dict):
+    """Executa a sintese musical do YuE2 em background."""
     with _jobs_lock:
         if job_id not in _jobs:
             return

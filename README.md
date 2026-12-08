@@ -64,6 +64,7 @@ O **IAPLAY Studio Standalone** é uma estação de trabalho de áudio (DAW assis
 - 🔧 **Aviso `Failed to hardlink files` silenciado** (`UV_LINK_MODE=copy`), comum quando o cache do `uv` e o projeto estão em discos diferentes.
 - ✅ **Nova verificação de dependências de áudio** ao final da instalação, com reinstalação automática caso falte algum pacote.
 - 🩺 **Servidor auto-reparável:** ao iniciar, verifica as dependências essenciais (`ffmpeg`, `imageio`, `imageio-ffmpeg`, `soundfile`, `torchvision`, `diffusers`) e instala as ausentes antes de aceitar requisições — instalações antigas se consertam sozinhas.
+- 🧵 **Uma geração por vez (fila):** o pipeline do YuE2 é um objeto único compartilhado entre as requisições. Duas gerações simultâneas corrompiam os tensores e a segunda falhava com `Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu`. Agora os jobs entram em fila e rodam em sequência — clicar em Gerar duas vezes não estraga mais o resultado.
 
 > **Validado com geração real:** Cover completo a partir de um MP3 de referência — transcrição SheetSage2/MERT2 → partitura ABC → síntese YuE2 → **WAV 48 kHz estéreo** salvo em `outputs/`.
 
